@@ -744,7 +744,7 @@ export const wordList: WordEntry[] = [
   { chinese: '做运动', pinyin: 'zuoyundong' },
   { chinese: '逛夜市', pinyin: 'guangyeshi' },
   { chinese: '爬山坡', pinyin: 'pashanpo' },
-  { chinese: '买彩票', pinyin: 'maicaipiao' },
+
   { chinese: '看电影', pinyin: 'kandianying' },
   { chinese: '拍照片', pinyin: 'paizhaopian' },
 ]

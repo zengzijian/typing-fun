@@ -41,9 +41,14 @@ const Navigation = () => {
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
       <div className="max-w-6xl mx-auto flex h-16 items-center justify-between px-6">
-        <Link to="/" className="flex items-center gap-2 text-base">
-          <img src="/favicon.png" alt="Typing Fun" className="h-12 w-12 rounded-sm object-cover" />
-          <span className="brand-typing">Typing</span>{' '}<span className="brand-fun">Fun</span>
+        <Link to="/" className="flex items-center">
+          <span className="tf-logo">
+            <span className="tf-logo__prompt">❯</span>
+            <span>Typing</span>
+            <span className="tf-logo__dash">-</span>
+            <span>Fun</span>
+            <span className="tf-logo__caret" aria-hidden="true" />
+          </span>
         </Link>
 
         <div className="flex items-center gap-1">

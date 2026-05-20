@@ -119,13 +119,13 @@ export function IdeCamouflage({ timeLeft, wpm, activeFile, children, themeId = '
 
       {/* Status bar */}
       <div className="flex items-center justify-between px-3 h-6 bg-primary text-primary-foreground text-xs font-mono select-none shrink-0">
-        <div className="flex items-center gap-4">
+        <div className="hidden sm:flex items-center gap-4">
           <span>{lang}</span>
           <span>Ln 1, Col {wpm > 0 ? (wpm % 80) + 1 : 1}</span>
           <span>UTF-8</span>
           <span>LF</span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 ml-auto">
           {onTypingModeToggle && (
             <button
               onClick={onTypingModeToggle}
