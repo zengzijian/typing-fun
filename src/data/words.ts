@@ -559,7 +559,7 @@ export const wordList: WordEntry[] = [
   { chinese: '紫菜汤', pinyin: 'zicaitang' },
   { chinese: '老干妈', pinyin: 'laoganma' },
   { chinese: '炸薯条', pinyin: 'zhashutiao' },
-  { chinese: '胡萝卜', pinyin: 'huoluobo' },
+  { chinese: '胡萝卜', pinyin: 'huluobo' },
   { chinese: '西红柿', pinyin: 'xihongshi' },
   { chinese: '吃火锅', pinyin: 'chihuoguo' },
   { chinese: '喝咖啡', pinyin: 'hekafei' },
