@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { getSupabase } from '@/lib/supabase'
-import { ensureAnonymousAuth, getCurrentUserId } from '@/lib/auth'
+import { fetchBestScores, placeScore } from '@/lib/leaderboard'
+import { getStoredNickname, NICKNAME_MAX_LENGTH, submitScore } from '@/lib/submitScore'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/components/Toaster'
-
-const NICKNAME_KEY = 'typing-fun-nickname'
 
 interface Props {
   wpm: number
@@ -20,8 +18,8 @@ interface Props {
 export function SubmitScore({ wpm, accuracy, timeLimit, mode, onClose, onSuccess }: Props) {
   const { t } = useTranslation()
   const { toast } = useToast()
-  const [nickname, setNickname] = useState(() => localStorage.getItem(NICKNAME_KEY) ?? '')
-  const [showInput, setShowInput] = useState(() => !localStorage.getItem(NICKNAME_KEY))
+  const [nickname, setNickname] = useState(getStoredNickname)
+  const [showInput, setShowInput] = useState(() => !getStoredNickname())
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const [rank, setRank] = useState<number | null>(null)
   const [errorMsg, setErrorMsg] = useState('')
@@ -45,40 +43,13 @@ export function SubmitScore({ wpm, accuracy, timeLimit, mode, onClose, onSuccess
 
     setStatus('submitting')
     try {
-      let userId = await getCurrentUserId()
-      if (!userId) {
-        await ensureAnonymousAuth()
-        userId = await getCurrentUserId()
-      }
-      if (!userId) throw new Error('Not authenticated')
-
-      const supabase = await getSupabase()
-      const { error: insertError } = await supabase
-        .from('typing_scores')
-        .insert({ user_id: userId, nickname: trimmed, wpm, accuracy, time_limit: timeLimit, mode })
-
-      if (insertError) throw insertError
-
-      // Sync nickname across all existing records if it changed
-      const prevNickname = localStorage.getItem(NICKNAME_KEY)
-      if (prevNickname && prevNickname !== trimmed) {
-        await supabase
-          .from('typing_scores')
-          .update({ nickname: trimmed })
-          .eq('user_id', userId)
-          .neq('nickname', trimmed)
-      }
-
-      localStorage.setItem(NICKNAME_KEY, trimmed)
-
-      const { count } = await supabase
-        .from('typing_scores')
-        .select('*', { count: 'exact', head: true })
-        .eq('time_limit', timeLimit)
-        .eq('mode', mode)
-        .gt('wpm', wpm)
-
-      setRank((count ?? 0) + 1)
+      const userId = await submitScore({ nickname: trimmed, wpm, accuracy, timeLimit, mode })
+      // 成绩已写入，名次查不到只影响展示，不能报成提交失败
+      const board = await fetchBestScores(timeLimit, mode).catch((err) => {
+        console.warn('Rank lookup failed', err)
+        return null
+      })
+      setRank(board ? placeScore(board, wpm, userId).rank : null)
       setStatus('success')
       toast(t('leaderboard.submitSuccess'))
       onSuccess?.()
@@ -105,9 +76,11 @@ export function SubmitScore({ wpm, accuracy, timeLimit, mode, onClose, onSuccess
           <div className="text-center">
             <div className="text-5xl mb-4">🎉</div>
             <h3 className="text-xl font-bold text-primary mb-2">{t('leaderboard.submitSuccess')}</h3>
-            <p className="text-muted-foreground mb-6">
-              {t('leaderboard.rank', { rank })}
-            </p>
+            {rank !== null && (
+              <p className="text-muted-foreground mb-6">
+                {t('leaderboard.rank', { rank })}
+              </p>
+            )}
             <div className="flex gap-3 justify-center">
               <Link to="/ranking" onClick={onClose}>
                 <Button variant="outline" size="sm">{t('leaderboard.view')}</Button>
@@ -151,7 +124,7 @@ export function SubmitScore({ wpm, accuracy, timeLimit, mode, onClose, onSuccess
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder={t('leaderboard.nicknamePlaceholder')}
                   aria-label={t('leaderboard.nickname')}
-                  maxLength={20}
+                  maxLength={NICKNAME_MAX_LENGTH}
                   autoFocus
                   className="w-full px-3 py-2 rounded-md border border-border bg-background text-foreground text-sm focus:outline-none focus:border-primary transition-colors"
                   onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}

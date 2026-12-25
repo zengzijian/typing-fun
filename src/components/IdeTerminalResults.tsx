@@ -12,10 +12,11 @@ type Props = {
   correctCount: number
   totalCount: number
   mode: 'chinese' | 'english'
+  isPractice: boolean
   onRetry: () => void
 }
 
-export function IdeTerminalResults({ events, timeLimit, wpm, correctCount, totalCount, mode, onRetry }: Props) {
+export function IdeTerminalResults({ events, timeLimit, wpm, correctCount, totalCount, mode, isPractice, onRetry }: Props) {
   useTranslation()
   const { accuracy, chartData, showSubmit, setShowSubmit, refreshKey, onSubmitSuccess } =
     useResultsPanel({ events, timeLimit, wpm, correctCount, totalCount, mode })
@@ -46,10 +47,14 @@ export function IdeTerminalResults({ events, timeLimit, wpm, correctCount, total
           <button onClick={onRetry} className="text-primary hover:opacity-70 cursor-pointer transition-opacity">
             retry
           </button>
-          <span className="text-muted-foreground/30">·</span>
-          <button onClick={() => setShowSubmit(true)} className="text-primary hover:opacity-70 cursor-pointer transition-opacity">
-            submit --leaderboard
-          </button>
+          {!isPractice && (
+            <>
+              <span className="text-muted-foreground/30">·</span>
+              <button onClick={() => setShowSubmit(true)} className="text-primary hover:opacity-70 cursor-pointer transition-opacity">
+                submit --leaderboard
+              </button>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-2 text-muted-foreground mb-6">

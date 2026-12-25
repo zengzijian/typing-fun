@@ -94,3 +94,16 @@
   animation: dialog-in 0.25s ease both;
 }
 
+@keyframes key-hit-out { from { opacity: 0.9; } to { opacity: 0; } }
+.key-hit {
+  opacity: 0;
+  animation: key-hit-out 0.28s ease-out;
+}
+
+/* 打字进行中，顶部导航退到背景里 */
+nav { transition: opacity 0.3s; }
+[data-typing] nav:not(:hover):not(:focus-within) { opacity: 0.35; }
+
+@media (prefers-reduced-motion: reduce) {
+  .result-item, .dropdown-enter, .dialog-enter, .tf-logo__caret { animation: none; }
+}

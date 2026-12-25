@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { computeChartData, type TypingEvent } from '@/lib/resultsUtils'
+import { computeAccuracy, computeChartData, type TypingEvent } from '@/lib/resultsUtils'
 
 interface Params {
   events: TypingEvent[]
@@ -14,7 +14,7 @@ export function useResultsPanel({ events, timeLimit, correctCount, totalCount }:
   const [showSubmit, setShowSubmit] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
 
-  const accuracy = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0
+  const accuracy = computeAccuracy(correctCount, totalCount)
   const chartData = computeChartData(events, timeLimit)
 
   return {

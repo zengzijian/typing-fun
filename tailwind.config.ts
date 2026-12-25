@@ -8,6 +8,9 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        plex: ["'IBM Plex Mono'", 'ui-monospace', "'PingFang SC'", "'Microsoft YaHei'", 'monospace'],
+      },
       colors: {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',

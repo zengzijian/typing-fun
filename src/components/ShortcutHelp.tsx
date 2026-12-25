@@ -9,7 +9,7 @@ const shortcuts: { keys: string[][]; description: string }[] = [
 
 export function ShortcutHelp() {
   return (
-    <div className="fixed bottom-4 right-4 z-[80] group">
+    <div className="group fixed bottom-4 right-4 z-[80] max-sm:hidden [@media(pointer:coarse)]:hidden">
       <button
         className="w-8 h-8 rounded-full border border-border/60 bg-card/80 backdrop-blur-sm text-muted-foreground/50 hover:text-muted-foreground hover:border-border flex items-center justify-center text-sm font-semibold transition-colors cursor-default"
         tabIndex={-1}

@@ -1,164 +1,194 @@
-import { useState, useEffect } from 'react'
-import { Button } from '@/components/ui/button'
-import { fetchTopScores, prepareLeaderboardUser, type Score } from '@/lib/leaderboard'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { ScoreTable } from '@/components/leaderboard/ScoreTable'
+import { SpeedDistribution } from '@/components/leaderboard/SpeedDistribution'
+import type { Challenge } from '@/lib/challenge'
+import { fetchBestScores, fetchLatestBoard, prepareLeaderboardUser, type RankedScore } from '@/lib/leaderboard'
+import { TIME_OPTIONS, type TypingMode } from '@/lib/typingWords'
 
-const TIME_OPTIONS = [15, 30, 60, 90] as const
-type TimeOption = (typeof TIME_OPTIONS)[number]
-type Mode = 'chinese' | 'english'
+type Period = 'today' | 'week' | 'all'
 
-/** 没有对应 key 表示该组合加载失败，空数组表示暂无成绩 */
-type ScoreMap = Partial<Record<string, Score[]>>
+interface Selection {
+  timeLimit: number
+  mode: TypingMode
+  period: Period
+}
 
-function key(timeLimit: TimeOption, mode: Mode) {
-  return `${timeLimit}-${mode}`
+type Board = { status: 'loading' } | { status: 'error' } | { status: 'ready'; scores: RankedScore[] }
+
+const DEFAULT_SELECTION: Selection = { timeLimit: 60, mode: 'chinese', period: 'all' }
+const TABLE_ROWS = 10
+/** 人太少时分布图没有意义 */
+const MIN_PLAYERS_FOR_CHART = 5
+const WEEK_MS = 7 * 86_400_000
+
+function periodStart(period: Period): Date | undefined {
+  if (period === 'all') return undefined
+  if (period === 'week') return new Date(Date.now() - WEEK_MS)
+  const midnight = new Date()
+  midnight.setHours(0, 0, 0, 0)
+  return midnight
 }
 
 export default function Leaderboard() {
   const { t } = useTranslation()
-  const [timeLimit, setTimeLimit] = useState<TimeOption>(60)
-  const [mode, setMode] = useState<Mode>('chinese')
-  const [scoreMap, setScoreMap] = useState<ScoreMap>({})
-  const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
+  /** null 表示还在确定默认打开哪个榜 */
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [board, setBoard] = useState<Board>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    const combos: Array<{ timeLimit: TimeOption; mode: Mode }> = TIME_OPTIONS.flatMap((t) =>
-      (['chinese', 'english'] as const).map((m) => ({ timeLimit: t, mode: m }))
-    )
-
     const load = async () => {
-      setLoading(true)
+      setBoard({ status: 'loading' })
       try {
-        const userId = await prepareLeaderboardUser()
-        const results = await Promise.allSettled(
-          combos.map(async ({ timeLimit: tl, mode: m }) => [key(tl, m), await fetchTopScores(tl, m)] as const)
-        )
+        const id = await prepareLeaderboardUser()
+        if (!selection) {
+          const latest = await fetchLatestBoard()
+          // 选定后会再跑一次本 effect，由那一次去取成绩
+          if (!cancelled) setSelection({ ...DEFAULT_SELECTION, ...latest })
+          return
+        }
+        const scores = await fetchBestScores(selection.timeLimit, selection.mode, periodStart(selection.period))
         if (cancelled) return
-
-        for (const result of results) {
-          if (result.status === 'rejected') console.error(result.reason)
-        }
-        const map: ScoreMap = Object.fromEntries(
-          results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
-        )
-        setCurrentUserId(userId)
-        setScoreMap(map)
-
-        // default to first combo that has data; a manual retry keeps the current selection
-        const first = combos.find(({ timeLimit: tl, mode: m }) => (map[key(tl, m)]?.length ?? 0) > 0)
-        if (first && reloadKey === 0) {
-          setTimeLimit(first.timeLimit)
-          setMode(first.mode)
-        }
+        setUserId(id)
+        setBoard({ status: 'ready', scores })
       } catch (err) {
-        if (cancelled) return
         console.error(err)
+        if (!cancelled) setBoard({ status: 'error' })
       }
-      setLoading(false)
     }
-
     load()
     return () => { cancelled = true }
-  }, [reloadKey])
+  }, [selection, reloadKey])
 
-  const scores = scoreMap[key(timeLimit, mode)]
-  const rankIcon = (i: number) => (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1))
+  const active = selection ?? DEFAULT_SELECTION
+  const select = (patch: Partial<Selection>) => setSelection({ ...active, ...patch })
+
+  const startChallenge = (score: RankedScore) => {
+    const challenge: Challenge = {
+      rival: { name: score.nickname, wpm: score.wpm },
+      timeLimit: active.timeLimit,
+      mode: active.mode,
+    }
+    navigate('/', { state: { challenge } })
+  }
+
+  const scores = board.status === 'ready' ? board.scores : []
+  const me = scores.find((s) => s.user_id === userId)
+  const isMeOutsideTop = me !== undefined && me.rank > TABLE_ROWS
+  const rows = isMeOutsideTop ? [...scores.slice(0, TABLE_ROWS), me] : scores.slice(0, TABLE_ROWS)
+
+  const describeStanding = (): string => {
+    if (!me) return t('leaderboard.notRanked')
+    if (me.rank === 1) return t('leaderboard.first')
+    const target = isMeOutsideTop ? scores[TABLE_ROWS - 1] : scores[me.rank - 2]
+    const gap = target.wpm - me.wpm + 1
+    return isMeOutsideTop ? t('leaderboard.toTopTen', { gap }) : t('results.toOvertake', { gap, name: target.nickname })
+  }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 top-16 bg-background text-foreground overflow-auto">
-      <div className="max-w-3xl mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold text-primary mb-8">{t('leaderboard.title')}</h1>
-
-        <div className="flex flex-wrap items-center gap-3 mb-6">
-          <div className="flex items-center rounded-md border border-border overflow-hidden text-sm">
-            {TIME_OPTIONS.map((opt) => (
-              <button
-                key={opt}
-                onClick={() => setTimeLimit(opt)}
-                className={`px-3 py-1.5 transition-colors ${
-                  timeLimit === opt
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-accent/10'
-                }`}
-              >
-                {opt}s
-              </button>
-            ))}
+    <div className="fixed inset-x-0 bottom-0 top-16 overflow-auto bg-background text-foreground">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 sm:px-6">
+        <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+          <div>
+            <h1 className="text-3xl font-semibold text-foreground">
+              {scores.length === 0
+                ? t('leaderboard.title')
+                : me
+                  ? t('leaderboard.standing', { rank: me.rank, total: scores.length })
+                  : t('leaderboard.playerCount', { total: scores.length })}
+            </h1>
+            {scores.length > 0 && <p className="mt-2 text-muted-foreground">{describeStanding()}</p>}
           </div>
-
-          <div className="flex items-center rounded-md border border-border overflow-hidden text-sm">
-            {(['chinese', 'english'] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`px-3 py-1.5 transition-colors ${
-                  mode === m
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-accent/10'
-                }`}
-              >
-                {m === 'chinese' ? t('typing.modeZh') : t('typing.modeEn')}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-3">
+            <Segmented
+              label={t('leaderboard.timeLimit')}
+              value={active.timeLimit}
+              options={TIME_OPTIONS.map((value) => ({ value, label: `${value}s` }))}
+              onChange={(timeLimit) => select({ timeLimit })}
+            />
+            <Segmented
+              label={t('leaderboard.modeLabel')}
+              value={active.mode}
+              options={[
+                { value: 'chinese', label: t('typing.modeZh') },
+                { value: 'english', label: t('typing.modeEn') },
+              ]}
+              onChange={(mode) => select({ mode })}
+            />
+            <Segmented
+              label={t('leaderboard.period')}
+              value={active.period}
+              options={[
+                { value: 'today', label: t('leaderboard.today') },
+                { value: 'week', label: t('leaderboard.week') },
+                { value: 'all', label: t('leaderboard.allTime') },
+              ]}
+              onChange={(period) => select({ period })}
+            />
           </div>
-        </div>
+        </header>
 
-        {loading ? (
-          <p className="text-muted-foreground text-sm py-8 text-center">{t('leaderboard.loading')}</p>
-        ) : !scores ? (
-          <div role="alert" className="flex flex-col items-center gap-4 py-8 text-center">
-            <p className="text-destructive text-sm">{t('leaderboard.loadError')}</p>
-            <Button variant="outline" size="sm" onClick={() => setReloadKey((k) => k + 1)}>{t('common.retry')}</Button>
-          </div>
-        ) : scores.length === 0 ? (
-          <p className="text-muted-foreground text-sm py-8 text-center">{t('leaderboard.empty')}</p>
-        ) : (
-          <div className="rounded-lg border border-border overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-card border-b border-border text-muted-foreground text-xs uppercase tracking-wide">
-                  <th className="px-4 py-3 text-left w-12">#</th>
-                  <th className="px-4 py-3 text-left">{t('leaderboard.player')}</th>
-                  <th className="px-4 py-3 text-right">WPM</th>
-                  <th className="px-4 py-3 text-right">{t('results.accuracy')}</th>
-                  <th className="px-4 py-3 text-right hidden sm:table-cell">{t('leaderboard.date')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {scores.map((score, i) => {
-                  const isMe = score.user_id === currentUserId
-                  return (
-                    <tr
-                      key={score.id}
-                      className={`border-b border-border/50 last:border-0 transition-colors ${
-                        isMe ? 'bg-primary/5' : 'hover:bg-card/60'
-                      }`}
-                    >
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{rankIcon(i)}</td>
-                      <td className="px-4 py-3 font-medium">
-                        {score.nickname}
-                        {isMe && <span className="ml-2 text-xs text-primary/70">(you)</span>}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-primary">
-                        {score.wpm}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-muted-foreground">
-                        {score.accuracy}%
-                      </td>
-                      <td className="px-4 py-3 text-right text-muted-foreground hidden sm:table-cell">
-                        {new Date(score.created_at).toLocaleString()}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+        {board.status === 'loading' && (
+          <p role="status" className="py-16 text-center text-sm text-muted-foreground">{t('leaderboard.loading')}</p>
+        )}
+        {board.status === 'error' && (
+          <div role="alert" className="flex flex-col items-center gap-4 py-16 text-center">
+            <p className="text-sm text-destructive">{t('leaderboard.loadError')}</p>
+            <Button variant="outline" onClick={() => setReloadKey((k) => k + 1)}>{t('common.retry')}</Button>
           </div>
         )}
+        {board.status === 'ready' && scores.length === 0 && (
+          <div className="flex flex-col items-center gap-5 py-16 text-center">
+            <p className="text-muted-foreground">{t('leaderboard.empty')}</p>
+            <Button onClick={() => navigate('/')}>{t('leaderboard.play')}</Button>
+          </div>
+        )}
+        {scores.length >= MIN_PLAYERS_FOR_CHART && <SpeedDistribution scores={scores} currentUserId={userId} />}
+        {scores.length > 0 && (
+          <ScoreTable
+            rows={rows}
+            fastestWpm={scores[0].wpm}
+            currentUserId={userId}
+            onChallenge={startChallenge}
+            onImprove={() => navigate('/')}
+          />
+        )}
       </div>
+    </div>
+  )
+}
+
+interface SegmentedProps<T extends string | number> {
+  label: string
+  value: T
+  options: ReadonlyArray<{ value: T; label: string }>
+  onChange: (value: T) => void
+}
+
+function Segmented<T extends string | number>({ label, value, options, onChange }: SegmentedProps<T>) {
+  return (
+    <div role="group" aria-label={label} className="flex overflow-hidden rounded-md border border-border text-sm">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          onClick={() => onChange(option.value)}
+          className={`min-h-11 px-3 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 ${
+            option.value === value
+              ? 'bg-primary text-primary-foreground'
+              : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
     </div>
   )
 }

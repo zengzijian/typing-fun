@@ -43,7 +43,8 @@ export function ThemeSelector({ themeId, themes, onThemeChange }: Props) {
     <div ref={containerRef} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 bg-card border border-border rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:border-foreground/40 focus:outline-none focus:border-primary transition-colors"
+        aria-expanded={open}
+        className="flex min-h-11 items-center gap-2 rounded px-1.5 text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
       >
         <ColorDots theme={current} />
         <span>{current.name}</span>
@@ -55,7 +56,7 @@ export function ThemeSelector({ themeId, themes, onThemeChange }: Props) {
       {open && (
         <div
           ref={listRef}
-          className="absolute bottom-full mb-1.5 left-0 bg-card border border-border rounded-md shadow-xl z-50 w-48 max-h-72 overflow-y-auto dropdown-enter"
+          className="absolute top-full right-0 sm:right-auto sm:left-0 bg-card border border-border rounded-md shadow-xl z-50 w-48 max-h-72 overflow-y-auto dropdown-enter"
         >
           {themes.map((t) => (
             <button
@@ -85,11 +86,11 @@ function ColorDots({ theme }: { theme: Theme }) {
   return (
     <span className="flex flex-shrink-0 overflow-hidden rounded-sm border border-white/15">
       <span
-        className="w-5 h-5 flex-shrink-0"
+        className="w-4 h-4 flex-shrink-0"
         style={{ background: theme.preview }}
       />
       <span
-        className="w-5 h-5 flex-shrink-0"
+        className="w-4 h-4 flex-shrink-0"
         style={{ background: theme.preview2 }}
       />
     </span>

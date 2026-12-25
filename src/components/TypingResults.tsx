@@ -1,79 +1,125 @@
-import { Button } from '@/components/ui/button'
-import { RotateCw, Trophy } from 'lucide-react'
+import { useMemo } from 'react'
+import { RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { SubmitScore } from '@/components/SubmitScore'
-import { MiniLeaderboard } from '@/components/MiniLeaderboard'
-import { LazyResultsChart } from '@/components/LazyResultsChart'
-import { useResultsPanel } from '@/hooks/useResultsPanel'
-
-export type { TypingEvent } from '@/lib/resultsUtils'
-import type { TypingEvent } from '@/lib/resultsUtils'
+import { Button } from '@/components/ui/button'
+import { KeyHeatmap } from '@/components/results/KeyHeatmap'
+import { PlacementPanel } from '@/components/results/PlacementPanel'
+import { SpeedSection } from '@/components/results/SpeedSection'
+import { WrongWords } from '@/components/results/WrongWords'
+import { useCountUp } from '@/hooks/useCountUp'
+import type { Rival } from '@/lib/challenge'
+import {
+  computeAccuracy,
+  computeConsistency,
+  computeMaxCombo,
+  computeSpeedCurve,
+  listWrongWords,
+  type KeyStats,
+  type TypingEvent,
+} from '@/lib/resultsUtils'
+import type { GameWord, TypingMode } from '@/lib/typingWords'
 
 type Props = {
   events: TypingEvent[]
+  keyStats: KeyStats
   timeLimit: number
   wpm: number
   correctCount: number
   totalCount: number
-  mode: 'chinese' | 'english'
+  mode: TypingMode
+  /** 开局时的最好成绩 */
+  personalBest: number | null
+  rival: Rival | null
+  isPractice: boolean
   onRetry: () => void
+  onPractice: (words: GameWord[]) => void
 }
 
-export function TypingResults({ events, timeLimit, wpm, correctCount, totalCount, mode, onRetry }: Props) {
+export function TypingResults(props: Props) {
+  const { events, keyStats, timeLimit, wpm, correctCount, totalCount, mode, personalBest, rival, isPractice, onRetry, onPractice } = props
   const { t } = useTranslation()
-  const { accuracy, chartData, showSubmit, setShowSubmit, refreshKey, onSubmitSuccess } =
-    useResultsPanel({ events, timeLimit, wpm, correctCount, totalCount, mode })
+  const shownWpm = useCountUp(wpm)
+  const curve = useMemo(() => computeSpeedCurve(events, timeLimit), [events, timeLimit])
+  const wrongWords = useMemo(() => listWrongWords(events), [events])
+  const accuracy = computeAccuracy(correctCount, totalCount)
+
+  const describeResult = (): string => {
+    if (isPractice) return t('results.practiceDone')
+    if (rival) {
+      const gap = wpm - rival.wpm
+      if (gap === 0) return t('results.rivalTied', { name: rival.name })
+      return t(gap > 0 ? 'results.rivalWon' : 'results.rivalLost', { name: rival.name, gap: Math.abs(gap) })
+    }
+    if (wpm === 0) return t('results.nothingTyped')
+    if (personalBest === null) return t('results.firstRecord')
+    const delta = wpm - personalBest
+    if (delta === 0) return t('results.bestTied')
+    return delta > 0 ? t('results.newBest', { gap: delta }) : t('results.belowBest', { best: personalBest, gap: -delta })
+  }
+
+  const facts = [
+    { label: t('results.accuracy'), value: `${accuracy}%` },
+    { label: t('results.consistency'), value: `${computeConsistency(curve)}%` },
+    { label: t('results.maxCombo'), value: computeMaxCombo(events) },
+    { label: t('results.correct'), value: correctCount },
+  ]
 
   return (
-    <div className="w-full max-w-2xl mx-auto">
-      <div className="p-8 w-full">
-        <h2 className="result-item text-3xl font-bold text-primary mb-6 text-center" style={{ animationDelay: '0ms' }}>{t('results.title')}</h2>
-
-        <div className="grid grid-cols-3 gap-4 mb-8 result-item" style={{ animationDelay: '80ms' }}>
-          <div className="text-center p-4 rounded-lg bg-card border border-border/60">
-            <div className="text-4xl font-bold text-foreground tabular-nums">{wpm}</div>
-            <div className="text-sm text-muted-foreground mt-1">{t('results.wpm')}</div>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-5 pb-14 pt-6 sm:px-6">
+      <section className="result-item flex flex-wrap items-end justify-between gap-x-14 gap-y-8">
+        <div>
+          <h1 className="flex items-end gap-4 font-plex">
+            <span className="text-[clamp(6.5rem,14vw,11rem)] font-medium leading-[0.85] tracking-tighter tabular-nums text-primary">
+              {shownWpm}
+            </span>
+            <span className="text-2xl font-normal text-muted-foreground">WPM</span>
+          </h1>
+          <p className="mt-6 text-xl text-foreground">{describeResult()}</p>
+        </div>
+        <div className="flex flex-col gap-6">
+          <dl className="flex flex-wrap gap-x-5 gap-y-4 sm:gap-x-8">
+            {facts.map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="mt-1 font-plex text-2xl font-medium tabular-nums text-foreground">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex flex-wrap gap-3">
+            <Button size="lg" onClick={onRetry} className="h-12 text-base">
+              <RotateCw />
+              {t('results.retry')}
+            </Button>
+            {wrongWords.length > 0 && (
+              <Button
+                size="lg"
+                variant="secondary"
+                className="h-12 px-5 text-base"
+                onClick={() => onPractice(wrongWords.map(({ display, target }) => ({ display, target })))}
+              >
+                {t('results.practiceWrong', { count: wrongWords.length })}
+              </Button>
+            )}
           </div>
-          <div className="text-center p-4 rounded-lg bg-card border border-border/60">
-            <div className="text-4xl font-bold text-foreground tabular-nums">{accuracy}%</div>
-            <div className="text-sm text-muted-foreground mt-1">{t('results.accuracy')}</div>
+        </div>
+      </section>
+
+      {events.length > 0 && (
+        <>
+          <div className="result-item" style={{ animationDelay: '80ms' }}>
+            <SpeedSection curve={curve} events={events} timeLimit={timeLimit} personalBest={personalBest} />
           </div>
-          <div className="text-center p-4 rounded-lg bg-card border border-border/60">
-            <div className="text-4xl font-bold text-foreground tabular-nums">{correctCount}</div>
-            <div className="text-sm text-muted-foreground mt-1">{t('results.correct')}</div>
+          <div className="result-item grid gap-x-14 gap-y-10 lg:grid-cols-2" style={{ animationDelay: '160ms' }}>
+            <KeyHeatmap stats={keyStats} />
+            <WrongWords words={wrongWords} />
           </div>
-        </div>
+        </>
+      )}
 
-        <div className="mb-6 result-item" style={{ animationDelay: '160ms' }}>
-          <div className="text-sm text-muted-foreground mb-3">{t('results.chart')}</div>
-          <LazyResultsChart data={chartData} height={160} fontSize={12} dotRadius={3} />
-        </div>
-
-        <div className="flex items-center justify-center gap-3 mb-6 result-item" style={{ animationDelay: '240ms' }}>
-          <Button onClick={onRetry} size="lg" variant="outline" className="gap-2 hover:[&_svg]:rotate-180 [&_svg]:transition-transform [&_svg]:duration-300">
-            <RotateCw className="w-4 h-4" />
-            {t('results.retry')}
-          </Button>
-          <Button size="lg" onClick={() => setShowSubmit(true)} className="gap-2">
-            <Trophy className="w-4 h-4" />
-            {t('results.submitBtn')}
-          </Button>
-        </div>
-
-        <div className="result-item" style={{ animationDelay: '320ms' }}>
-          <MiniLeaderboard timeLimit={timeLimit} mode={mode} refreshKey={refreshKey} />
-        </div>
-      </div>
-
-      {showSubmit && (
-        <SubmitScore
-          wpm={wpm}
-          accuracy={accuracy}
-          timeLimit={timeLimit}
-          mode={mode}
-          onClose={() => setShowSubmit(false)}
-          onSuccess={onSubmitSuccess}
-        />
+      {!isPractice && correctCount > 0 && (
+        <section className="result-item border-t border-border pt-8" style={{ animationDelay: '240ms' }}>
+          <PlacementPanel wpm={wpm} accuracy={accuracy} timeLimit={timeLimit} mode={mode} />
+        </section>
       )}
     </div>
   )
