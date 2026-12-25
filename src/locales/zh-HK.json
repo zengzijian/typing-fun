@@ -9,7 +9,6 @@
   },
   "nav": {
     "typing": "打字",
-    "models": "模型庫",
     "leaderboard": "排行榜"
   },
   "lang": {
@@ -121,26 +120,5 @@
     "challengeLabel": "挑戰 {{name}}，目標 {{wpm}} WPM",
     "improve": "刷新成績",
     "play": "打一局"
-  },
-  "models": {
-    "title": "模型庫",
-    "hint": "點擊模型進入預覽，支援旋轉與縮放",
-    "notFound": "未找到模型「{{name}}」",
-    "back": "← 返回模型庫",
-    "backShort": "返回"
-  },
-  "modelData": {
-    "table": { "name": "桌子", "desc": "實木辦公桌，帶四條桌腿" },
-    "chair": { "name": "椅子", "desc": "木質椅子，帶雙橫梁靠背" },
-    "monitor": { "name": "顯示器", "desc": "寬屏顯示器，帶頸部支架和底座" },
-    "keyboard": { "name": "鍵盤", "desc": "全尺寸薄膜鍵盤" },
-    "mouse": { "name": "滑鼠", "desc": "光學滑鼠，帶滾輪" },
-    "keycapR1": { "name": "鍵帽 R1", "desc": "數字行 — 11.2mm，後仰 3°" },
-    "keycapR2": { "name": "鍵帽 R2", "desc": "QWERTY 行 — 9.45mm，前傾 1°" },
-    "keycapR3": { "name": "鍵帽 R3", "desc": "Home 行 — 9.0mm，前傾 6°" },
-    "keycapR4": { "name": "鍵帽 R4", "desc": "底行 — 9.25mm，前傾 9°" },
-    "keycap2u": { "name": "鍵帽 2u", "desc": "Backspace / Left Shift (R1)" },
-    "keycap225u": { "name": "鍵帽 2.25u", "desc": "Enter (R3)" },
-    "keycap625u": { "name": "鍵帽 6.25u", "desc": "Space (R4) — 6.25u" }
   }
 }

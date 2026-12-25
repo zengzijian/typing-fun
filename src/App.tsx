@@ -8,8 +8,6 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ToastProvider } from "./components/Toaster";
 import "./App.css";
 
-const Models = lazy(() => import("./pages/Models"));
-const ModelDetail = lazy(() => import("./pages/ModelDetail"));
 const Leaderboard = lazy(() => import("./pages/Leaderboard"));
 
 function PageLoadError() {
@@ -45,8 +43,6 @@ function AppRoutes() {
         <Routes>
           <Route path="/" element={<Typing />} />
           <Route path="/typing" element={<Navigate to="/" replace />} />
-          <Route path="/models" element={<Models />} />
-          <Route path="/model/detail" element={<ModelDetail />} />
           <Route path="/board" element={<Leaderboard />} />
           {/* 旧地址，已分享出去的链接还要能打开 */}
           <Route path="/ranking" element={<Navigate to="/board" replace />} />

@@ -9,7 +9,6 @@
   },
   "nav": {
     "typing": "Typing",
-    "models": "Models",
     "leaderboard": "Leaderboard"
   },
   "lang": {
@@ -120,26 +119,5 @@
     "challengeLabel": "Challenge {{name}} at {{wpm}} WPM",
     "improve": "Improve",
     "play": "Start a run"
-  },
-  "models": {
-    "title": "Models",
-    "hint": "Click a model to preview — supports rotation and zoom",
-    "notFound": "Model not found: \"{{name}}\"",
-    "back": "← Back to Models",
-    "backShort": "Back"
-  },
-  "modelData": {
-    "table": { "name": "Table", "desc": "Solid wood desk with four legs" },
-    "chair": { "name": "Chair", "desc": "Wooden chair with double crossbar backrest" },
-    "monitor": { "name": "Monitor", "desc": "Widescreen monitor with neck support and stand" },
-    "keyboard": { "name": "Keyboard", "desc": "Full-size membrane keyboard" },
-    "mouse": { "name": "Mouse", "desc": "Optical mouse with scroll wheel" },
-    "keycapR1": { "name": "Keycap R1", "desc": "Number row — 11.2mm, 3° backward tilt" },
-    "keycapR2": { "name": "Keycap R2", "desc": "QWERTY row — 9.45mm, 1° forward tilt" },
-    "keycapR3": { "name": "Keycap R3", "desc": "Home row — 9.0mm, 6° forward tilt" },
-    "keycapR4": { "name": "Keycap R4", "desc": "Bottom row — 9.25mm, 9° forward tilt" },
-    "keycap2u": { "name": "Keycap 2u", "desc": "Backspace / Left Shift (R1)" },
-    "keycap225u": { "name": "Keycap 2.25u", "desc": "Enter (R3)" },
-    "keycap625u": { "name": "Keycap 6.25u", "desc": "Space (R4) — 6.25u" }
   }
 }
