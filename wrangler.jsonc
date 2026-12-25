@@ -1,0 +1,15 @@
+{
+  "name": "typing-fun",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // 直接打开或刷新 /board 这类前端路由时返回 index.html，而不是 404
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [{ "pattern": "typing.qwerfun.com", "custom_domain": true }],
+  // 只留一个正式网址
+  "workers_dev": false,
+  "preview_urls": false
+}

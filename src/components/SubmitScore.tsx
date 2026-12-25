@@ -82,7 +82,7 @@ export function SubmitScore({ wpm, accuracy, timeLimit, mode, onClose, onSuccess
               </p>
             )}
             <div className="flex gap-3 justify-center">
-              <Link to="/ranking" onClick={onClose}>
+              <Link to="/board" onClick={onClose}>
                 <Button variant="outline" size="sm">{t('leaderboard.view')}</Button>
               </Link>
               <Button size="sm" onClick={onClose}>{t('leaderboard.close')}</Button>

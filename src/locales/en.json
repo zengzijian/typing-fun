@@ -1,5 +1,7 @@
 {
   "common": {
+    "notFound": "Page not found",
+    "backHome": "Back to typing",
     "loading": "Loading...",
     "loadFailed": "This part failed to load",
     "reload": "Reload page",

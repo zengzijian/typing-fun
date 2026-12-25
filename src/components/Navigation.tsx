@@ -35,7 +35,7 @@ const Navigation = () => {
 
   const navItems = [
     { path: "/", label: t("nav.typing"), icon: Keyboard },
-    { path: "/ranking", label: t("nav.leaderboard"), icon: Trophy },
+    { path: "/board", label: t("nav.leaderboard"), icon: Trophy },
   ];
 
   return (

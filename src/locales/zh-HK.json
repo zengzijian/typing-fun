@@ -1,5 +1,7 @@
 {
   "common": {
+    "notFound": "沒有這個頁面",
+    "backHome": "回到打字頁",
     "loading": "加載中...",
     "loadFailed": "內容載入失敗",
     "reload": "重新整理頁面",

@@ -1,5 +1,7 @@
 {
   "common": {
+    "notFound": "没有这个页面",
+    "backHome": "回到打字页",
     "loading": "加载中...",
     "loadFailed": "内容加载失败",
     "reload": "刷新页面",

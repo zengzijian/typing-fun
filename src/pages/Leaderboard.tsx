@@ -66,6 +66,12 @@ export default function Leaderboard() {
     return () => { cancelled = true }
   }, [selection, reloadKey])
 
+  useEffect(() => {
+    const previousTitle = document.title
+    document.title = `${t('leaderboard.title')} · Typing Fun`
+    return () => { document.title = previousTitle }
+  }, [t])
+
   const active = selection ?? DEFAULT_SELECTION
   const select = (patch: Partial<Selection>) => setSelection({ ...active, ...patch })
 

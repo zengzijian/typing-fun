@@ -93,7 +93,7 @@ export function PlacementPanel({ wpm, accuracy, timeLimit, mode }: Props) {
               : t('results.nobodyFaster')}
         </p>
         {isDone && (
-          <Link to="/ranking" className="text-primary underline-offset-4 hover:underline">{t('leaderboard.view')}</Link>
+          <Link to="/board" className="text-primary underline-offset-4 hover:underline">{t('leaderboard.view')}</Link>
         )}
         {!isDone && !kept && (
           // 打字页在 window 上拦截 Tab / Cmd+A，表单里的按键不能冒泡上去
