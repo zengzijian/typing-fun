@@ -53,5 +53,4 @@ worker/           # Cloudflare Worker，给缺失的静态文件返回 404
 
 ## 部署
 
-- **typing.qwerfun.com**：Cloudflare Workers，配置在 `wrangler.jsonc`，手动运行 `bun run deploy:cloudflare`。
-- **GitHub Pages**：推送 `main` 时由 `.github/workflows/deploy.yml` 自动部署，域名写在 `public/CNAME`。
+站点跑在 Cloudflare Workers 上，配置在 `wrangler.jsonc`。推送代码不会自动部署，要手动运行 `bun run deploy:cloudflare`。
