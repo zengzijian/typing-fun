@@ -1,12 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import 'remixicon/fonts/remixicon.css'
 import './i18n'
-import { ensureAnonymousAuth } from './lib/auth'
+import { applyStoredTheme } from './hooks/useTheme'
 import App from './App.tsx'
 
-ensureAnonymousAuth().catch(console.error)
+applyStoredTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

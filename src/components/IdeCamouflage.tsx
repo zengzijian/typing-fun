@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Locate, LocateFixed } from 'lucide-react'
 import { CAMOUFLAGE_THEMES } from '@/data/themes'
 
 const FAKE_FILES = ['utils.ts', 'index.tsx', 'main.py', 'App.tsx', 'server.ts', 'helpers.ts']
@@ -28,6 +29,7 @@ interface Props {
 
 export function IdeCamouflage({ timeLeft, wpm, activeFile, children, themeId = 'one-dark', onThemeChange, onExit, isFocusMode, onFocusToggle, typingMode = 'chinese', onTypingModeToggle, timeLimit, onTimeLimitChange, timeOptions, isTerminal = false }: Props) {
   const { t } = useTranslation()
+  const FocusIcon = isFocusMode ? LocateFixed : Locate
   const tabs = [activeFile, ...FAKE_FILES.filter((f) => f !== activeFile).slice(0, 2)]
   const lang = activeFile.endsWith('.py') ? 'Python' : activeFile.endsWith('.tsx') ? 'TSX' : 'TypeScript'
 
@@ -65,9 +67,10 @@ export function IdeCamouflage({ timeLeft, wpm, activeFile, children, themeId = '
             <button
               onClick={onFocusToggle}
               title={isFocusMode ? t('typing.focusExit') : t('typing.focusEnter')}
+              aria-label={isFocusMode ? t('typing.focusExit') : t('typing.focusEnter')}
               className={`transition-opacity text-base leading-none cursor-pointer ${isFocusMode ? 'opacity-80 text-primary' : 'opacity-40 hover:opacity-80 text-muted-foreground'}`}
             >
-              <i className={isFocusMode ? 'ri-focus-3-fill' : 'ri-focus-3-line'} />
+              <FocusIcon className="h-4 w-4" />
             </button>
           )}
           {onThemeChange && (

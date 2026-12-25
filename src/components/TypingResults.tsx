@@ -3,7 +3,7 @@ import { RotateCw, Trophy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { SubmitScore } from '@/components/SubmitScore'
 import { MiniLeaderboard } from '@/components/MiniLeaderboard'
-import { ResultsChart } from '@/components/ResultsChart'
+import { LazyResultsChart } from '@/components/LazyResultsChart'
 import { useResultsPanel } from '@/hooks/useResultsPanel'
 
 export type { TypingEvent } from '@/lib/resultsUtils'
@@ -46,7 +46,7 @@ export function TypingResults({ events, timeLimit, wpm, correctCount, totalCount
 
         <div className="mb-6 result-item" style={{ animationDelay: '160ms' }}>
           <div className="text-sm text-muted-foreground mb-3">{t('results.chart')}</div>
-          <ResultsChart data={chartData} height={160} fontSize={12} dotRadius={3} />
+          <LazyResultsChart data={chartData} height={160} fontSize={12} dotRadius={3} />
         </div>
 
         <div className="flex items-center justify-center gap-3 mb-6 result-item" style={{ animationDelay: '240ms' }}>

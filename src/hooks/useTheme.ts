@@ -10,16 +10,25 @@ function applyTheme(theme: Theme) {
   })
 }
 
+function readStoredThemeId(): string {
+  const stored = localStorage.getItem(STORAGE_KEY)
+  return stored && sharedThemes.some((t) => t.id === stored) ? stored : defaultThemeId
+}
+
+function applyThemeById(themeId: string) {
+  applyTheme(themes.find((t) => t.id === themeId) ?? sharedThemes[0])
+}
+
+/** 启动时调用，保证直接打开任意路由都用上已选主题 */
+export function applyStoredTheme() {
+  applyThemeById(readStoredThemeId())
+}
+
 export function useTheme() {
-  const [themeId, setThemeId] = useState<string>(() => {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    const valid = stored && sharedThemes.some((t) => t.id === stored)
-    return valid ? stored : defaultThemeId
-  })
+  const [themeId, setThemeId] = useState<string>(readStoredThemeId)
 
   useLayoutEffect(() => {
-    const theme = themes.find((t) => t.id === themeId) ?? sharedThemes[0]
-    applyTheme(theme)
+    applyThemeById(themeId)
     localStorage.setItem(STORAGE_KEY, themeId)
   }, [themeId])
 

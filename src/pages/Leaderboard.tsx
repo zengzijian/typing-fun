@@ -1,24 +1,14 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '@/lib/supabase'
-import { getCurrentUserId } from '@/lib/auth'
+import { Button } from '@/components/ui/button'
+import { fetchTopScores, prepareLeaderboardUser, type Score } from '@/lib/leaderboard'
 import { useTranslation } from 'react-i18next'
 
 const TIME_OPTIONS = [15, 30, 60, 90] as const
 type TimeOption = (typeof TIME_OPTIONS)[number]
 type Mode = 'chinese' | 'english'
 
-interface Score {
-  id: string
-  user_id: string
-  nickname: string
-  wpm: number
-  accuracy: number
-  time_limit: number
-  mode: string
-  created_at: string
-}
-
-type ScoreMap = Record<string, Score[]>
+/** 没有对应 key 表示该组合加载失败，空数组表示暂无成绩 */
+type ScoreMap = Partial<Record<string, Score[]>>
 
 function key(timeLimit: TimeOption, mode: Mode) {
   return `${timeLimit}-${mode}`
@@ -30,46 +20,51 @@ export default function Leaderboard() {
   const [mode, setMode] = useState<Mode>('chinese')
   const [scoreMap, setScoreMap] = useState<ScoreMap>({})
   const [loading, setLoading] = useState(true)
+  const [reloadKey, setReloadKey] = useState(0)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
 
   useEffect(() => {
-    getCurrentUserId().then(setCurrentUserId)
-  }, [])
-
-  useEffect(() => {
+    let cancelled = false
     const combos: Array<{ timeLimit: TimeOption; mode: Mode }> = TIME_OPTIONS.flatMap((t) =>
       (['chinese', 'english'] as const).map((m) => ({ timeLimit: t, mode: m }))
     )
 
-    Promise.all(
-      combos.map(({ timeLimit: tl, mode: m }) =>
-        supabase
-          .from('typing_scores')
-          .select('*')
-          .eq('time_limit', tl)
-          .eq('mode', m)
-          .order('wpm', { ascending: false })
-          .limit(10)
-          .then(({ data }) => ({ k: key(tl, m), data: data ?? [] }))
-      )
-    ).then((results) => {
-      const map: ScoreMap = {}
-      for (const { k, data } of results) map[k] = data
+    const load = async () => {
+      setLoading(true)
+      try {
+        const userId = await prepareLeaderboardUser()
+        const results = await Promise.allSettled(
+          combos.map(async ({ timeLimit: tl, mode: m }) => [key(tl, m), await fetchTopScores(tl, m)] as const)
+        )
+        if (cancelled) return
 
-      setScoreMap(map)
+        for (const result of results) {
+          if (result.status === 'rejected') console.error(result.reason)
+        }
+        const map: ScoreMap = Object.fromEntries(
+          results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
+        )
+        setCurrentUserId(userId)
+        setScoreMap(map)
 
-      // default to first combo that has data
-      const first = combos.find(({ timeLimit: tl, mode: m }) => (map[key(tl, m)]?.length ?? 0) > 0)
-      if (first) {
-        setTimeLimit(first.timeLimit)
-        setMode(first.mode)
+        // default to first combo that has data; a manual retry keeps the current selection
+        const first = combos.find(({ timeLimit: tl, mode: m }) => (map[key(tl, m)]?.length ?? 0) > 0)
+        if (first && reloadKey === 0) {
+          setTimeLimit(first.timeLimit)
+          setMode(first.mode)
+        }
+      } catch (err) {
+        if (cancelled) return
+        console.error(err)
       }
-
       setLoading(false)
-    })
-  }, [])
+    }
 
-  const scores = scoreMap[key(timeLimit, mode)] ?? []
+    load()
+    return () => { cancelled = true }
+  }, [reloadKey])
+
+  const scores = scoreMap[key(timeLimit, mode)]
   const rankIcon = (i: number) => (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1))
 
   return (
@@ -113,6 +108,11 @@ export default function Leaderboard() {
 
         {loading ? (
           <p className="text-muted-foreground text-sm py-8 text-center">{t('leaderboard.loading')}</p>
+        ) : !scores ? (
+          <div role="alert" className="flex flex-col items-center gap-4 py-8 text-center">
+            <p className="text-destructive text-sm">{t('leaderboard.loadError')}</p>
+            <Button variant="outline" size="sm" onClick={() => setReloadKey((k) => k + 1)}>{t('common.retry')}</Button>
+          </div>
         ) : scores.length === 0 ? (
           <p className="text-muted-foreground text-sm py-8 text-center">{t('leaderboard.empty')}</p>
         ) : (

@@ -1,4 +1,10 @@
 {
+  "common": {
+    "loading": "加載中...",
+    "loadFailed": "內容載入失敗",
+    "reload": "重新整理頁面",
+    "retry": "重試"
+  },
   "nav": {
     "typing": "打字",
     "mechGame": "機甲遊戲",
@@ -50,6 +56,7 @@
     "loading": "加載中...",
     "empty": "暫無記錄，快來創造第一條吧！",
     "error": "提交失敗，請重試",
+    "loadError": "排行榜載入失敗",
     "submitAs": "以 {{nickname}} 提交",
     "changeNickname": "修改"
   },
@@ -110,13 +117,13 @@
     "unmute": "取消靜音"
   },
   "upgrades": {
-    "piercing": { "name": "穿透彈", "desc": "子彈命中後繼續飛行，可貫穿多個敵人" },
+    "piercing": { "name": "穿透彈", "desc": "主炮貫穿到底，對彈道上的所有敵人造成 1 點傷害" },
     "chainExplosion": { "name": "連鎖爆炸", "desc": "擊殺敵人後，周圍50px內敵人受到1點傷害" },
-    "rapidFire": { "name": "急速射擊", "desc": "射擊動畫加速30%，提升輸出節奏" },
+    "rapidFire": { "name": "急速射擊", "desc": "每打完一個詞連射兩發，對多血敵人造成 2 點傷害" },
     "shieldUp": { "name": "護盾強化", "desc": "中心點最大HP +1" },
     "slowField": { "name": "減速磁場", "desc": "所有敵人移速降低15%" },
     "autoTurret": { "name": "自動炮台", "desc": "每10秒自動消滅距離最近的敵人" },
-    "wordReveal": { "name": "詞語預警", "desc": "敵人出現時高亮顯示完整拼音提示" },
+    "wordReveal": { "name": "詞語預警", "desc": "提前顯示下一個敵人的出現方向和單詞" },
     "timeBonus": { "name": "時間壓縮", "desc": "每關倒計時延長15秒" },
     "critBonus": { "name": "爆擊加成", "desc": "連續5次無誤擊殺後，下個敵人瞬間消滅" },
     "areaBomb": { "name": "範圍轟炸", "desc": "按Tab鍵對中心220px內所有敵人造成1點傷害，30s冷卻" },

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { TypingEvent } from '@/lib/resultsUtils'
 import { SubmitScore } from './SubmitScore'
 import { MiniLeaderboard } from './MiniLeaderboard'
-import { ResultsChart } from './ResultsChart'
+import { LazyResultsChart } from './LazyResultsChart'
 import { useResultsPanel } from '@/hooks/useResultsPanel'
 
 type Props = {
@@ -38,7 +38,7 @@ export function IdeTerminalResults({ events, timeLimit, wpm, correctCount, total
 
         <div className="text-muted-foreground/50 text-xs mb-2"># wpm over time</div>
         <div className="mb-7">
-          <ResultsChart data={chartData} height={130} fontSize={11} dotRadius={2} />
+          <LazyResultsChart data={chartData} height={130} fontSize={11} dotRadius={2} />
         </div>
 
         <div className="flex items-center gap-2 text-muted-foreground mb-2">

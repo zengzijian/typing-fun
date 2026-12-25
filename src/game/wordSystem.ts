@@ -46,11 +46,3 @@ export function resetWordSystem() {
     usedIndices[key].clear()
   }
 }
-
-export function matchesPrefix(target: string, typed: string): boolean {
-  return target.startsWith(typed)
-}
-
-export function isComplete(target: string, typed: string): boolean {
-  return typed === target
-}

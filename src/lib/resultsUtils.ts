@@ -1,5 +1,9 @@
 export type TypingEvent = { elapsed: number; correct: boolean }
 
+export function computeWpm(correctCount: number, elapsedSeconds: number): number {
+  return elapsedSeconds > 0 ? Math.round((correctCount / elapsedSeconds) * 60) : 0
+}
+
 export function computeChartData(events: TypingEvent[], timeLimit: number) {
   const bucketSize = 5
   const bucketCount = Math.ceil(timeLimit / bucketSize)

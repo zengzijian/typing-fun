@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '@/lib/supabase'
+import { getSupabase } from '@/lib/supabase'
 import { ensureAnonymousAuth, getCurrentUserId } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
@@ -26,6 +26,19 @@ export function SubmitScore({ wpm, accuracy, timeLimit, mode, onClose, onSuccess
   const [rank, setRank] = useState<number | null>(null)
   const [errorMsg, setErrorMsg] = useState('')
 
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
+  }, [])
+
+  // 弹窗内的按键不能冒泡到 window：打字页会拦截 Tab / Cmd+A，并把 Tab 后的 Enter 当成重开
+  const handleDialogKeyDown = (e: KeyboardEvent) => {
+    e.stopPropagation()
+    if (e.key === 'Escape') onClose()
+  }
+
   const handleSubmit = async () => {
     const trimmed = nickname.trim()
     if (!trimmed) return
@@ -39,6 +52,7 @@ export function SubmitScore({ wpm, accuracy, timeLimit, mode, onClose, onSuccess
       }
       if (!userId) throw new Error('Not authenticated')
 
+      const supabase = await getSupabase()
       const { error: insertError } = await supabase
         .from('typing_scores')
         .insert({ user_id: userId, nickname: trimmed, wpm, accuracy, time_limit: timeLimit, mode })
@@ -77,7 +91,16 @@ export function SubmitScore({ wpm, accuracy, timeLimit, mode, onClose, onSuccess
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4" onClick={onClose}>
-      <div className="bg-card border border-border rounded-lg p-6 w-full max-w-sm dialog-enter" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('leaderboard.submitTitle')}
+        tabIndex={-1}
+        className="bg-card border border-border rounded-lg p-6 w-full max-w-sm dialog-enter focus:outline-none"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={handleDialogKeyDown}
+      >
         {status === 'success' ? (
           <div className="text-center">
             <div className="text-5xl mb-4">🎉</div>
@@ -127,6 +150,7 @@ export function SubmitScore({ wpm, accuracy, timeLimit, mode, onClose, onSuccess
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder={t('leaderboard.nicknamePlaceholder')}
+                  aria-label={t('leaderboard.nickname')}
                   maxLength={20}
                   autoFocus
                   className="w-full px-3 py-2 rounded-md border border-border bg-background text-foreground text-sm focus:outline-none focus:border-primary transition-colors"

@@ -20,7 +20,7 @@ export const ALL_UPGRADES: UpgradeOption[] = [
     nameKey: 'upgrades.rapidFire.name',
     descKey: 'upgrades.rapidFire.desc',
     category: 'weapon',
-    apply: (_s) => { /* turret animation speed handled in renderer */ },
+    apply: (s) => { s.rapidFire = true },
   },
   {
     id: 'shield_up',
@@ -41,7 +41,7 @@ export const ALL_UPGRADES: UpgradeOption[] = [
     nameKey: 'upgrades.autoTurret.name',
     descKey: 'upgrades.autoTurret.desc',
     category: 'defense',
-    apply: (s) => { s.autoTurretCooldown = 10 },
+    apply: () => { /* handled in gameLoop */ },
   },
   {
     id: 'word_reveal',
@@ -76,14 +76,14 @@ export const ALL_UPGRADES: UpgradeOption[] = [
     nameKey: 'upgrades.wordFreeze.name',
     descKey: 'upgrades.wordFreeze.desc',
     category: 'weapon',
-    apply: (_s) => { /* effect handled in killEnemy */ },
+    apply: () => { /* effect handled in combat */ },
   },
   {
     id: 'score_surge',
     nameKey: 'upgrades.scoreSurge.name',
     descKey: 'upgrades.scoreSurge.desc',
     category: 'utility',
-    apply: (_s) => { /* effect handled in killEnemy */ },
+    apply: () => { /* effect handled in combat */ },
   },
 ]
 

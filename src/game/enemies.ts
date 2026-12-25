@@ -4,14 +4,33 @@ import { pickWord } from './wordSystem'
 
 let nextId = 0
 
+const HIT_KICK = 45
+const BODY_SCALE = 1.35
+/** 入场区：离画布边缘这么近时加速冲进场，避免单词和爆炸被边缘切掉 */
+const ENTRY_MARGIN = 90
+const ENTRY_BOOST = 5
+
+function isEntering(e: Enemy): boolean {
+  const margin = ENTRY_MARGIN + e.size
+  return e.x < margin || e.x > CANVAS_WIDTH - margin || e.y < margin || e.y > CANVAS_HEIGHT - margin
+}
+
+/** 四角是关卡、分数、技能和静音按钮，上下正中是倒计时和连击数；敌人避开这些位置进场，免得单词叠在上面 */
+const HUD_CORNER_WIDTH = 190
+const HUD_CORNER_HEIGHT = 130
+const HUD_MIDDLE_HALF_WIDTH = 110
+
 function spawnPosition(): { x: number; y: number } {
   const side = Math.floor(Math.random() * 4)
   const margin = 30
+  const offsetX = HUD_MIDDLE_HALF_WIDTH + Math.random() * (CENTER_X - HUD_CORNER_WIDTH - HUD_MIDDLE_HALF_WIDTH)
+  const x = CENTER_X + (Math.random() < 0.5 ? -offsetX : offsetX)
+  const y = HUD_CORNER_HEIGHT + Math.random() * (CANVAS_HEIGHT - HUD_CORNER_HEIGHT * 2)
   switch (side) {
-    case 0: return { x: Math.random() * CANVAS_WIDTH, y: -margin }
-    case 1: return { x: CANVAS_WIDTH + margin, y: Math.random() * CANVAS_HEIGHT }
-    case 2: return { x: Math.random() * CANVAS_WIDTH, y: CANVAS_HEIGHT + margin }
-    default: return { x: -margin, y: Math.random() * CANVAS_HEIGHT }
+    case 0: return { x, y: -margin }
+    case 1: return { x: CANVAS_WIDTH + margin, y }
+    case 2: return { x, y: CANVAS_HEIGHT + margin }
+    default: return { x: -margin, y }
   }
 }
 
@@ -126,12 +145,16 @@ export function createEnemy(type: EnemyType, lang: Language, speedMult: number):
     waypointIndex: waypoints ? 0 : undefined,
     frozen: false,
     frozenTimer: 0,
+    hitTimer: 0,
+    shield: 0,
+    hasUsedShield: false,
   }
 }
 
 export function updateEnemies(enemies: Enemy[], dt: number): Enemy[] {
-  return enemies.map(e => {
-    if (e.dead) return e
+  return enemies.map(prev => {
+    if (prev.dead) return prev
+    const e = prev.hitTimer > 0 ? { ...prev, hitTimer: Math.max(0, prev.hitTimer - dt) } : prev
 
     // frozen: countdown and skip movement
     if (e.frozen) {
@@ -170,20 +193,63 @@ export function updateEnemies(enemies: Enemy[], dt: number): Enemy[] {
     if (dist < 4) return { ...e, dead: true }
     const nx = dx / dist
     const ny = dy / dist
-    return { ...e, x: e.x + nx * e.speed * dt, y: e.y + ny * e.speed * dt }
+    const step = e.speed * dt * (isEntering(e) ? ENTRY_BOOST : 1)
+    return { ...e, x: e.x + nx * step, y: e.y + ny * step, angle: Math.atan2(dy, dx) }
   })
+}
+
+/** 机体光晕和尾焰：画到发光图层，移动时自然拖出光迹 */
+export function drawEnemyLight(ctx: CanvasRenderingContext2D, e: Enemy) {
+  const color = e.frozen ? '#7dd3fc' : e.color
+  const flicker = 0.8 + Math.random() * 0.4
+  const tail = e.size * 1.1
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.translate(e.x - Math.cos(e.angle) * tail, e.y - Math.sin(e.angle) * tail)
+  const radius = e.size * 1.5 * flicker
+  const flame = ctx.createRadialGradient(0, 0, 0, 0, 0, radius)
+  flame.addColorStop(0, `${color}88`)
+  flame.addColorStop(1, `${color}00`)
+  ctx.fillStyle = flame
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2)
+  ctx.restore()
 }
 
 export function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, isTarget: boolean) {
   if (e.dead) return
 
   ctx.save()
-  ctx.translate(e.x, e.y)
+  // 受击时向外弹开一点，只影响画面，不改变实际位置
+  const kick = e.hitTimer * HIT_KICK
+  const away = Math.atan2(e.y - CENTER_Y, e.x - CENTER_X)
+  ctx.translate(e.x + Math.cos(away) * kick, e.y + Math.sin(away) * kick)
 
   // frozen tint override
   const frozen = e.frozen
   const glowCol = frozen ? '#7dd3fc88' : e.glowColor
-  const bodyCol = frozen ? '#7dd3fc' : e.color
+  const bodyCol = e.hitTimer > 0 ? '#ffffff' : frozen ? '#7dd3fc' : e.color
+
+  // 被锁定：旋转准星
+  const spin = performance.now() / 1000
+  if (isTarget) {
+    ctx.save()
+    ctx.rotate(spin * 2.4)
+    ctx.strokeStyle = '#00e5ff'
+    ctx.lineWidth = 2
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath()
+      ctx.arc(0, 0, e.size * BODY_SCALE + 14, (i * Math.PI) / 2, (i * Math.PI) / 2 + 0.7)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  // 机体：放大显示，飞速型朝前进方向，其余缓慢自转；碰撞半径不变
+  ctx.save()
+  ctx.scale(BODY_SCALE, BODY_SCALE)
+  if (e.type === 'speeder') ctx.rotate(e.angle + Math.PI / 2)
+  else if (e.type === 'tank') ctx.rotate(e.angle)
+  else if (!frozen) ctx.rotate(spin * (e.type === 'boss' ? 0.5 : 1.1) + e.id)
 
   // glow
   ctx.shadowBlur = isTarget ? 20 : 10
@@ -192,7 +258,7 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, isTarget: boo
   // body shape per type
   ctx.strokeStyle = bodyCol
   ctx.lineWidth = isTarget ? 2.5 : 1.5
-  ctx.fillStyle = bodyCol + '22'
+  ctx.fillStyle = (frozen ? '#7dd3fc' : e.color) + (e.hitTimer > 0 ? 'bb' : '2a')
 
   if (e.type === 'boss') {
     drawHexagon(ctx, e.size)
@@ -226,11 +292,29 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, isTarget: boo
     ctx.fill(); ctx.stroke()
   }
 
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.arc(0, 0, e.size * 0.2 * (1 + 0.35 * Math.sin(spin * 6 + e.id)), 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  if (e.shield > 0) {
+    ctx.save()
+    ctx.rotate(-spin * 0.8)
+    ctx.strokeStyle = '#7dd3fc'
+    ctx.shadowBlur = 24
+    ctx.shadowColor = '#38bdf8'
+    ctx.fillStyle = '#7dd3fc26'
+    ctx.lineWidth = 4
+    for (let i = 0; i < e.shield; i++) drawHexagon(ctx, e.size * BODY_SCALE + 14 + i * 10)
+    ctx.restore()
+  }
+
   // HP bar (only if multi-hp)
   if (e.maxHp > 1) {
     const bw = e.size * 2.4
     const bh = 4
-    const by = e.size + 8
+    const by = e.size * BODY_SCALE + 10
     ctx.fillStyle = '#1e293b'
     ctx.fillRect(-bw / 2, by, bw, bh)
     ctx.fillStyle = bodyCol
@@ -267,22 +351,23 @@ function drawHexagon(ctx: CanvasRenderingContext2D, r: number) {
 }
 
 function drawWordLabel(ctx: CanvasRenderingContext2D, e: Enemy, isTarget: boolean, frozen: boolean) {
-  const labelY = e.y - e.size - 18
+  const labelY = Math.max(isTarget ? 52 : 46, e.y - e.size * BODY_SCALE - 22)
   const typed = e.typed
   const remaining = e.target.slice(typed.length)
 
   ctx.save()
-  ctx.font = `bold ${isTarget ? 14 : 12}px 'Courier New', monospace`
+  ctx.font = `bold ${isTarget ? 21 + e.hitTimer * 30 : 15}px 'Courier New', monospace`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
 
   const fullText = e.target
   const metrics = ctx.measureText(fullText)
-  const pw = metrics.width + 12
-  const ph = 18
+  const pw = metrics.width + 14
+  const ph = isTarget ? 28 : 21
+  const labelX = clamp(e.x, pw / 2 + 4, CANVAS_WIDTH - pw / 2 - 4)
   ctx.fillStyle = frozen ? '#0a1a3acc' : '#0a0d1acc'
   ctx.beginPath()
-  roundRect(ctx, e.x - pw / 2, labelY - ph / 2, pw, ph, 4)
+  roundRect(ctx, labelX - pw / 2, labelY - ph / 2, pw, ph, 4)
   ctx.fill()
 
   if (typed.length > 0) {
@@ -292,7 +377,7 @@ function drawWordLabel(ctx: CanvasRenderingContext2D, e: Enemy, isTarget: boolea
     const typedMetrics = ctx.measureText(typed)
     const remainMetrics = ctx.measureText(remaining)
     const totalWidth = typedMetrics.width + remainMetrics.width
-    ctx.fillText(typed, e.x - totalWidth / 2 + typedMetrics.width / 2, labelY)
+    ctx.fillText(typed, labelX - totalWidth / 2 + typedMetrics.width / 2, labelY)
   }
 
   ctx.shadowBlur = 0
@@ -301,15 +386,15 @@ function drawWordLabel(ctx: CanvasRenderingContext2D, e: Enemy, isTarget: boolea
     const typedMetrics = ctx.measureText(typed)
     const remainMetrics = ctx.measureText(remaining)
     const totalWidth = typedMetrics.width + remainMetrics.width
-    ctx.fillText(remaining, e.x + totalWidth / 2 - remainMetrics.width / 2, labelY)
+    ctx.fillText(remaining, labelX + totalWidth / 2 - remainMetrics.width / 2, labelY)
   } else {
-    ctx.fillText(fullText, e.x, labelY)
+    ctx.fillText(fullText, labelX, labelY)
   }
 
   if (e.word !== e.target) {
-    ctx.font = `12px sans-serif`
-    ctx.fillStyle = frozen ? '#7dd3fc' : '#64748b'
-    ctx.fillText(e.word, e.x, labelY - 16)
+    ctx.font = `${isTarget ? 18 : 14}px sans-serif`
+    ctx.fillStyle = frozen ? '#7dd3fc' : isTarget ? '#e2e8f0' : '#94a3b8'
+    ctx.fillText(e.word, labelX, labelY - (isTarget ? 26 : 20))
   }
 
   ctx.restore()

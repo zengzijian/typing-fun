@@ -1,57 +1,77 @@
 import { CANVAS_WIDTH, CANVAS_HEIGHT, CENTER_X, CENTER_Y, CENTER_RADIUS, COLORS } from './constants'
-import type { GameEngineState } from './types'
+import { prefersReducedMotion } from './effects'
+import type { Enemy, GameEngineState } from './types'
 
-export function drawBackground(ctx: CanvasRenderingContext2D) {
-  ctx.fillStyle = COLORS.bg
-  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
-
-  // grid lines
-  ctx.strokeStyle = COLORS.gridLine
-  ctx.lineWidth = 0.5
-  ctx.globalAlpha = 0.4
-  const spacing = 40
-  for (let x = 0; x < CANVAS_WIDTH; x += spacing) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, CANVAS_HEIGHT); ctx.stroke()
-  }
-  for (let y = 0; y < CANVAS_HEIGHT; y += spacing) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CANVAS_WIDTH, y); ctx.stroke()
-  }
-  ctx.globalAlpha = 1
-
-  // center glow rings
-  const grad = ctx.createRadialGradient(CENTER_X, CENTER_Y, 0, CENTER_X, CENTER_Y, 200)
-  grad.addColorStop(0, '#00e5ff0a')
-  grad.addColorStop(1, '#00000000')
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+function strokeArc(ctx: CanvasRenderingContext2D, radius: number, from: number, to: number) {
+  ctx.beginPath()
+  ctx.arc(0, 0, radius, from, to)
+  ctx.stroke()
 }
 
-export function drawCenter(ctx: CanvasRenderingContext2D, hp: number, maxHp: number) {
+/** 能量核心：反向旋转的双环 + 血量弧，吸收能量球时整体脉冲 */
+export function drawCenter(ctx: CanvasRenderingContext2D, hp: number, maxHp: number, accent: string, pulse: number) {
+  const seconds = prefersReducedMotion() ? 0 : performance.now() / 1000
   ctx.save()
   ctx.translate(CENTER_X, CENTER_Y)
+  ctx.scale(1 + pulse * 0.14, 1 + pulse * 0.14)
 
-  // outer glow
-  ctx.shadowBlur = 30
-  ctx.shadowColor = COLORS.center
-  ctx.strokeStyle = COLORS.center
+  const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 120)
+  glow.addColorStop(0, `${accent}66`)
+  glow.addColorStop(0.45, `${accent}1c`)
+  glow.addColorStop(1, `${accent}00`)
+  ctx.globalAlpha = 0.6 + pulse * 0.4
+  ctx.fillStyle = glow
+  ctx.fillRect(-120, -120, 240, 240)
+  ctx.globalAlpha = 1
+
+  ctx.strokeStyle = accent
   ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.arc(0, 0, CENTER_RADIUS, 0, Math.PI * 2)
-  ctx.stroke()
+  ctx.shadowBlur = 20
+  ctx.shadowColor = accent
+  strokeArc(ctx, CENTER_RADIUS, 0, Math.PI * 2)
 
-  // HP segments
+  // 旋转刻度环
+  ctx.save()
+  ctx.rotate(seconds * 0.5)
+  ctx.lineWidth = 1.5
+  ctx.setLineDash([3, 9])
+  strokeArc(ctx, CENTER_RADIUS + 20, 0, Math.PI * 2)
+  ctx.setLineDash([])
+  ctx.rotate(-seconds * 1.4)
+  ctx.lineWidth = 2.5
+  for (let i = 0; i < 3; i++) strokeArc(ctx, CENTER_RADIUS + 28, (i * Math.PI * 2) / 3, (i * Math.PI * 2) / 3 + 0.7)
+  ctx.restore()
+
   const segAngle = (Math.PI * 2) / maxHp
+  ctx.lineWidth = 6
   for (let i = 0; i < maxHp; i++) {
-    const startA = i * segAngle - Math.PI / 2
-    const endA = startA + segAngle - 0.08
+    const start = i * segAngle - Math.PI / 2
     ctx.shadowBlur = i < hp ? 20 : 0
     ctx.strokeStyle = i < hp ? COLORS.center : '#1e293b'
-    ctx.lineWidth = 5
-    ctx.beginPath()
-    ctx.arc(0, 0, CENTER_RADIUS + 10, startA, endA)
-    ctx.stroke()
+    strokeArc(ctx, CENTER_RADIUS + 10, start, start + segAngle - 0.08)
   }
+  ctx.restore()
+}
 
+/** 词语预警：在下一个敌人出场的边缘显示箭头和要打的词 */
+export function drawUpcoming(ctx: CanvasRenderingContext2D, enemy: Enemy) {
+  const x = Math.max(70, Math.min(CANVAS_WIDTH - 70, enemy.x))
+  const y = Math.max(80, Math.min(CANVAS_HEIGHT - 70, enemy.y))
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.globalAlpha = 0.65 + 0.35 * Math.sin(performance.now() / 120)
+  ctx.fillStyle = enemy.color
+  ctx.save()
+  ctx.rotate(Math.atan2(CENTER_Y - y, CENTER_X - x))
+  ctx.beginPath()
+  ctx.moveTo(12, 0); ctx.lineTo(-6, 9); ctx.lineTo(-6, -9)
+  ctx.fill()
+  ctx.restore()
+  ctx.globalAlpha = 0.85
+  ctx.textAlign = 'center'
+  ctx.font = 'bold 12px "Courier New", monospace'
+  ctx.fillText(enemy.target, 0, 26)
+  if (enemy.word !== enemy.target) ctx.fillText(enemy.word, 0, 42)
   ctx.restore()
 }
 
@@ -138,7 +158,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, state: GameEngineState) {
   if (combo > 0) {
     const comboColor = combo >= 50 ? COLORS.comboCrit : combo >= 20 ? COLORS.comboHigh : combo >= 10 ? COLORS.comboMid : COLORS.comboLow
     ctx.textAlign = 'center'
-    ctx.font = `bold ${Math.min(16 + combo * 0.1, 24)}px "Courier New", monospace`
+    ctx.font = `bold ${Math.round(Math.min(18 + combo * 0.3, 30) * (1 + state.fx.comboPop * 0.45))}px "Courier New", monospace`
     ctx.fillStyle = comboColor
     ctx.shadowBlur = 10
     ctx.shadowColor = comboColor

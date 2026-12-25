@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { wordList } from '@/data/words'
 import { englishWordList } from '@/data/englishWords'
 import { Button } from '@/components/ui/button'
-import { RotateCcw } from 'lucide-react'
+import { Locate, LocateFixed, RotateCcw } from 'lucide-react'
 import { TypingResults, type TypingEvent } from '@/components/TypingResults'
 import { IdeTerminalResults } from '@/components/IdeTerminalResults'
 import { useTheme } from '@/hooks/useTheme'
@@ -10,6 +10,8 @@ import { ThemeSelector } from '@/components/ThemeSelector'
 import { IdeCamouflage, pickFakeFile } from '@/components/IdeCamouflage'
 import { useTranslation } from 'react-i18next'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
+import { preloadResultsChart } from '@/lib/loadResultsChart'
+import { computeWpm } from '@/lib/resultsUtils'
 
 type WordStatus = 'pending' | 'correct' | 'error'
 type TypingMode = 'chinese' | 'english'
@@ -131,8 +133,9 @@ function Typing() {
   const [isActive, setIsActive] = useState(false)
   const [isComplete, setIsComplete] = useState(false)
   const [correctCount, setCorrectCount] = useState(0)
-  const [wpm, setWpm] = useState(0)
   const { themeId, setThemeId, themes } = useTheme()
+  const wpm = computeWpm(correctCount, timeLimit - timeLeft)
+  const FocusIcon = isFocusMode ? LocateFixed : Locate
 
   const currentWordRef = useRef<HTMLDivElement>(null)
   const typingEventsRef = useRef<TypingEvent[]>([])
@@ -158,7 +161,6 @@ function Typing() {
     setIsActive(false)
     setIsComplete(false)
     setCorrectCount(0)
-    setWpm(0)
     typingEventsRef.current = []
     prevCursorTopRef.current = null
     if (wordsScrollRef.current) wordsScrollRef.current.scrollTop = 0
@@ -191,13 +193,8 @@ function Typing() {
   }, [isActive, isComplete])
 
   useEffect(() => {
-    if (isActive && !isComplete) {
-      const elapsed = timeLimit - timeLeft
-      if (elapsed > 0) {
-        setWpm(Math.round((correctCount / elapsed) * 60))
-      }
-    }
-  }, [timeLeft, correctCount, timeLimit, isActive, isComplete])
+    if (isActive) preloadResultsChart()
+  }, [isActive])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -227,6 +224,9 @@ function Typing() {
         })
         return
       }
+
+      // Cmd/Ctrl/Alt 组合键是浏览器或系统快捷键，不算打字
+      if (e.metaKey || e.ctrlKey || e.altKey) return
 
       if (isComplete) return
 
@@ -271,18 +271,16 @@ function Typing() {
           setCorrectCount((prev) => prev + 1)
         }
 
-        setCurrentIndex((prev) => {
-          const next = prev + 1
-          if (next >= words.length - 30) {
-            const newWords = appendGameWords(mode)
-            setWords((prevWords) => [...prevWords, ...newWords])
-            setStatuses((prevStatuses) => [
-              ...prevStatuses,
-              ...new Array(APPEND_WORD_COUNT).fill('pending'),
-            ])
-          }
-          return next
-        })
+        const nextIndex = currentIndex + 1
+        if (nextIndex >= words.length - 30) {
+          const newWords = appendGameWords(mode)
+          setWords((prevWords) => [...prevWords, ...newWords])
+          setStatuses((prevStatuses) => [
+            ...prevStatuses,
+            ...new Array(APPEND_WORD_COUNT).fill('pending'),
+          ])
+        }
+        setCurrentIndex(nextIndex)
 
         setCurrentInput('')
         return
@@ -311,6 +309,8 @@ function Typing() {
       }
 
       if (e.key.length === 1) {
+        // 焦点停在模式下拉框时，字母会触发选项跳转并重开一局
+        e.preventDefault()
         setCurrentInput((prev) => prev + e.key)
       }
     }
@@ -321,9 +321,12 @@ function Typing() {
     words,
     currentIndex,
     currentInput,
+    statuses,
+    completedInputs,
     isActive,
     isComplete,
     timeLimit,
+    timeLeft,
     mode,
     isCamouflage,
     isFocusMode,
@@ -683,6 +686,8 @@ function Typing() {
             size="icon"
             onClick={() => initGame(timeLimit)}
             className="text-muted-foreground hover:text-foreground"
+            title={t('results.retry')}
+            aria-label={t('results.retry')}
           >
             <RotateCcw className="h-5 w-5" />
           </Button>
@@ -726,13 +731,14 @@ function Typing() {
                 return next
               })}
               title={isFocusMode ? t('typing.focusExit') : t('typing.focusEnter')}
+              aria-label={isFocusMode ? t('typing.focusExit') : t('typing.focusEnter')}
               className={`flex items-center px-2.5 py-1.5 rounded-md border text-sm transition-colors ${
                 isFocusMode
                   ? 'border-primary text-primary'
                   : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground/40'
               }`}
             >
-              <i className={isFocusMode ? 'ri-focus-3-fill' : 'ri-focus-3-line'} />
+              <FocusIcon className="h-5 w-4" />
             </button>
           </div>
         </div>

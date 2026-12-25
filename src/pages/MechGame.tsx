@@ -1,14 +1,25 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import type { GameEngineState, Language } from '../game/types'
 import { createInitialState, gameLoop, handleKeyInput, handleUpgradeKey, startGame, renderStatic } from '../game/engine'
+import { Volume2, VolumeX } from 'lucide-react'
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../game/constants'
 import { getCategoryColor } from '../game/upgrades'
+import { prefersReducedMotion } from '../game/effects'
+import { startMusic } from '../game/music'
 import { playSound, setMuted, isMuted } from '../game/audio'
 import { loadRecord, updateRecord } from '../game/storage'
 import type { GameRecord } from '../game/storage'
 import { useTranslation } from 'react-i18next'
 
+const MAX_PIXEL_RATIO = 2
+
 // --- screen shake ---
+/** 按窗口等比缩小，保证底部的输入行和连击数始终可见；5rem = 导航栏 3.5rem + 上下留白 */
+const CANVAS_FIT: React.CSSProperties = {
+  width: `min(${CANVAS_WIDTH}px, 100vw - 1.5rem, (100dvh - 5rem) * ${CANVAS_WIDTH / CANVAS_HEIGHT})`,
+  aspectRatio: `${CANVAS_WIDTH} / ${CANVAS_HEIGHT}`,
+}
+
 function useScreenShake(canvasRef: React.RefObject<HTMLCanvasElement | null>) {
   const shakeRef = useRef(0)
   const rafRef = useRef(0)
@@ -22,11 +33,12 @@ function useScreenShake(canvasRef: React.RefObject<HTMLCanvasElement | null>) {
       return
     }
     const i = shakeRef.current
-    el.style.transform = `translate(${(Math.random() - 0.5) * i}px, ${(Math.random() - 0.5) * i}px)`
+    el.style.transform = `translate(${(Math.random() - 0.5) * i}px, ${(Math.random() - 0.5) * i}px) scale(${1 + i * 0.0018})`
     rafRef.current = requestAnimationFrame(animateShake)
   }, [canvasRef])
 
   const triggerShake = useCallback((intensity: number) => {
+    if (prefersReducedMotion()) return
     cancelAnimationFrame(rafRef.current)
     shakeRef.current = Math.max(shakeRef.current, intensity)
     rafRef.current = requestAnimationFrame(animateShake)
@@ -56,6 +68,12 @@ export default function MechGame() {
   const langRef = useRef<Language>('zh')
   const triggerShake = useScreenShake(canvasRef)
 
+  const commitRecord = useCallback((s: GameEngineState) => {
+    const previous = loadRecord(langRef.current)
+    setIsNewRecord(s.score > previous.highScore || s.maxCombo > previous.bestCombo)
+    setRecord(updateRecord(langRef.current, s.score, s.maxCombo, s.level))
+  }, [])
+
   const onStateChange = useCallback((s: GameEngineState) => {
     stateRef.current = s
     setUiState(s.gameState)
@@ -64,28 +82,20 @@ export default function MechGame() {
     setLevel(s.level)
     setWave(s.wave)
 
-    // consume feedback events
-    for (const ev of s.pendingEvents) {
-      playSound(ev)
-    }
-    if (s.pendingShake > 0) {
-      triggerShake(s.pendingShake)
-    }
-
     if (s.gameState === 'UPGRADE') {
       setUpgradeOptions(s.upgradeOptions)
       setUpgradeInput('')
     }
 
     if (s.gameState === 'GAME_OVER' || s.gameState === 'VICTORY') {
-      const updated = updateRecord(langRef.current, s.score, s.maxCombo, s.level)
-      setRecord(updated)
-      setIsNewRecord(
-        s.score > loadRecord(langRef.current).highScore ||
-        s.maxCombo > loadRecord(langRef.current).bestCombo,
-      )
+      commitRecord(s)
     }
-  }, [triggerShake])
+  }, [commitRecord])
+
+  useEffect(() => {
+    if (uiState !== 'PLAYING') return
+    return startMusic(() => stateRef.current?.combo ?? 0)
+  }, [uiState])
 
   // game loop
   useEffect(() => {
@@ -98,7 +108,7 @@ export default function MechGame() {
 
       // consume feedback events from loop result
       for (const ev of next.pendingEvents) {
-        playSound(ev)
+        playSound(ev, { combo: next.combo, progress: 0 })
       }
       if (next.pendingShake > 0) triggerShake(next.pendingShake)
 
@@ -114,7 +124,8 @@ export default function MechGame() {
   // keyboard
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (!stateRef.current) return
+      // Cmd/Ctrl/Alt 组合键是浏览器或系统快捷键，不算打字
+      if (!stateRef.current || e.metaKey || e.ctrlKey || e.altKey) return
       const s = stateRef.current
 
       if (s.gameState === 'MENU') {
@@ -169,8 +180,7 @@ export default function MechGame() {
         } else {
           setUpgradeInput(next.upgradeInput)
           if (next.gameState === 'VICTORY') {
-            const updated = updateRecord(langRef.current, next.score, next.maxCombo, next.level)
-            setRecord(updated)
+            commitRecord(next)
             setUiState('VICTORY')
           }
         }
@@ -180,19 +190,25 @@ export default function MechGame() {
       if (s.gameState === 'PLAYING') {
         e.preventDefault()
         const next = handleKeyInput(s, e.key)
-        for (const ev of next.pendingEvents) playSound(ev)
+        for (const ev of next.pendingEvents) playSound(ev, { combo: next.combo, progress: next.inputBuffer.length })
         if (next.pendingShake > 0) triggerShake(next.pendingShake)
         stateRef.current = next
+        if (next.gameState !== 'PLAYING') setUiState(next.gameState)
       }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [triggerShake])
+  }, [triggerShake, commitRecord])
 
   // init canvas
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    // 按屏幕像素密度渲染，绘制代码仍使用 900×700 的逻辑坐标
+    const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
+    canvas.width = CANVAS_WIDTH * ratio
+    canvas.height = CANVAS_HEIGHT * ratio
+    canvas.getContext('2d')?.setTransform(ratio, 0, 0, ratio, 0, 0)
     const s = createInitialState(canvas, lang)
     stateRef.current = s
     langRef.current = lang
@@ -225,14 +241,12 @@ export default function MechGame() {
   }
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-[#0a0d1a] pt-14">
+    <div className="flex flex-col items-center justify-center min-h-[calc(100dvh-3.5rem)] bg-[#0a0d1a]">
       <div className="relative">
         <canvas
           ref={canvasRef}
-          width={CANVAS_WIDTH}
-          height={CANVAS_HEIGHT}
           className="block rounded-lg border border-[#1a2a4a]"
-          style={{ imageRendering: 'pixelated' }}
+          style={CANVAS_FIT}
         />
 
         {/* MENU overlay */}
@@ -294,7 +308,7 @@ export default function MechGame() {
               <h2 className="text-3xl font-bold text-[#22c55e] tracking-widest" style={{ textShadow: '0 0 20px #22c55e88' }}>
                 {t('game.waveClear')}
               </h2>
-              <p className="text-[#94a3b8] text-sm">{t('game.waveClearMsg', { wave })}</p>
+              <p className="text-[#94a3b8] text-sm">{t('game.waveClearMsg', { wave: wave - 1 })}</p>
               <p className="text-[#64748b] text-xs">{t('game.waveClearHint')}</p>
             </div>
           </Overlay>
@@ -328,8 +342,7 @@ export default function MechGame() {
                           next.lastTime = performance.now()
                           setUiState('PLAYING')
                         } else if (next.gameState === 'VICTORY') {
-                          const updated = updateRecord(langRef.current, next.score, next.maxCombo, next.level)
-                          setRecord(updated)
+                          commitRecord(next)
                           setUiState('VICTORY')
                         } else {
                           setUpgradeInput(next.upgradeInput)
@@ -430,13 +443,14 @@ export default function MechGame() {
           </Overlay>
         )}
 
-        {/* mute button (top-right of canvas) */}
+        {/* mute button (bottom-right of canvas, clear of the score) */}
         <button
           onClick={handleMuteToggle}
-          className="absolute top-2 right-2 px-2 py-1 text-xs rounded border border-[#1e293b] text-[#475569] hover:text-[#94a3b8] hover:border-[#475569] transition-colors"
+          className="absolute bottom-2 right-2 px-2 py-1 text-xs rounded border border-[#1e293b] text-[#475569] hover:text-[#94a3b8] hover:border-[#475569] transition-colors"
           title={muted ? t('game.unmute') : t('game.mute')}
+          aria-label={muted ? t('game.unmute') : t('game.mute')}
         >
-          {muted ? '🔇' : '🔊'}
+          {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         </button>
       </div>
     </div>
@@ -445,7 +459,7 @@ export default function MechGame() {
 
 function Overlay({ children }: { children: React.ReactNode }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center rounded-lg" style={{ background: 'rgba(10,13,26,0.88)' }}>
+    <div className="overlay-enter absolute inset-0 flex items-center justify-center rounded-lg" style={{ background: 'rgba(10,13,26,0.88)' }}>
       {children}
     </div>
   )
