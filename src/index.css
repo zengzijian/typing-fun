@@ -94,7 +94,3 @@
   animation: dialog-in 0.25s ease both;
 }
 
-@keyframes overlay-in { from { opacity: 0; } }
-.overlay-enter {
-  animation: overlay-in 0.4s ease both;
-}

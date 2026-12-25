@@ -10,7 +10,6 @@ import "./App.css";
 
 const Models = lazy(() => import("./pages/Models"));
 const ModelDetail = lazy(() => import("./pages/ModelDetail"));
-const MechGame = lazy(() => import("./pages/MechGame"));
 const Leaderboard = lazy(() => import("./pages/Leaderboard"));
 
 function PageLoadError() {
@@ -38,7 +37,6 @@ function AppRoutes() {
           <Route path="/typing" element={<Navigate to="/" replace />} />
           <Route path="/models" element={<Models />} />
           <Route path="/model/detail" element={<ModelDetail />} />
-          <Route path="/mech-game" element={<MechGame />} />
           <Route path="/ranking" element={<Leaderboard />} />
         </Routes>
       </Suspense>
